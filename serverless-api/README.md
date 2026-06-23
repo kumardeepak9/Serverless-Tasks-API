@@ -48,7 +48,7 @@ Notes
 
 - The deploy process requires IAM permissions to create roles and log groups
   (see `terraform/iam.tf`). 
-  Create IAM user with this permissions:
+  Create IAM user with these permissions:
   - AWSLambdaFullAccess
   - AmazonS3FullAccess
   - AmazonDynamoDBFullAccess
