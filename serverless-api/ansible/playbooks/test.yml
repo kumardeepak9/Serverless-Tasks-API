@@ -1,0 +1,129 @@
+# ==============================================================================
+# Ansible Playbook — Tasks REST API Smoke Tests
+# Description: Exercises and validates all 5 HTTP CRUD endpoints of the deployed
+#              Tasks API, checking status codes and output formats.
+# ==============================================================================
+---
+- name: Smoke test Tasks REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - "../vars/{{ env | default('dev') }}.yml"
+
+  tasks:
+    - name: Fail if api_url is not defined
+      fail:
+        msg: "Please pass api_url via -e 'api_url=https://...'"
+      when: api_url is not defined or api_url | length == 0
+      tags: [test]
+
+    - name: GET /tasks
+      uri:
+        url: "{{ api_url }}/tasks"
+        method: GET
+        status_code: 200
+      register: list_response
+      tags: [test]
+
+    - name: Verify GET /tasks success
+      debug:
+        msg:
+          - "list tasks OK"
+          - "Response Content: {{ list_response.json }}"
+      tags: [test]
+
+    - name: POST /tasks
+      uri:
+        url: "{{ api_url }}/tasks"
+        method: POST
+        body_format: json
+        body:
+          title: "Ansible test task"
+          status: "pending"
+        status_code: 201
+      register: post_response
+      tags: [test]
+
+    - name: Extract and save task id as fact
+      set_fact:
+        task_id: "{{ post_response.json.id }}"
+      tags: [test]
+
+    - name: Verify POST /tasks success
+      debug:
+        msg:
+          - "create task OK - ID: {{ task_id }}"
+          - "Response Content: {{ post_response.json }}"
+      tags: [test]
+
+    - name: GET /tasks/{{ task_id }}
+      uri:
+        url: "{{ api_url }}/tasks/{{ task_id }}"
+        method: GET
+        status_code: 200
+      register: get_response
+      tags: [test]
+
+    - name: Verify GET /tasks/{{ task_id }} success
+      debug:
+        msg:
+          - "get task OK"
+          - "Response Content: {{ get_response.json }}"
+      tags: [test]
+
+    - name: PUT /tasks/{{ task_id }}
+      uri:
+        url: "{{ api_url }}/tasks/{{ task_id }}"
+        method: PUT
+        body_format: json
+        body:
+          title: "Updated"
+          status: "completed"
+        status_code: 200
+      register: put_response
+      tags: [test]
+
+    - name: Verify PUT /tasks/{{ task_id }} success
+      debug:
+        msg:
+          - "update task OK"
+          - "Response Content: {{ put_response.json }}"
+      tags: [test]
+
+    - name: DELETE /tasks/{{ task_id }}
+      uri:
+        url: "{{ api_url }}/tasks/{{ task_id }}"
+        method: DELETE
+        status_code: 200
+      register: delete_response
+      tags: [test]
+
+    - name: Verify DELETE /tasks/{{ task_id }} success
+      debug:
+        msg:
+          - "delete task OK"
+          - "Response Content: {{ delete_response.json }}"
+      tags: [test]
+
+    - name: GET /tasks/{{ task_id }} after delete
+      uri:
+        url: "{{ api_url }}/tasks/{{ task_id }}"
+        method: GET
+        status_code: 404
+      register: get_after_delete_response
+      tags: [test]
+
+    - name: Verify task is gone
+      debug:
+        msg:
+          - "get task after delete returned 404 OK"
+          - "Response Content: {{ get_after_delete_response.json }}"
+      tags: [test]
+
+    - name: Print final summary
+      debug:
+        msg: "All 6 smoke tests passed. API is healthy at {{ api_url }}"
+      tags: [test]
+...

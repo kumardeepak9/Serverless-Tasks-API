@@ -47,8 +47,15 @@ Useful files
 Notes
 
 - The deploy process requires IAM permissions to create roles and log groups
-  (see `terraform/iam.tf`). For quick testing, attach elevated rights to the
-  deploy principal, then tighten policies later.
+  (see `terraform/iam.tf`). 
+  Create IAM user with this permissions:
+  - AWSLambdaFullAccess
+  - AmazonS3FullAccess
+  - AmazonDynamoDBFullAccess
+  - AmazonCloudWatchEvidentlyFullAccess
+  - AmazonAPIGatewayAdministrator
+  - AdministratorAccess
+  
 # Serverless REST API
 
 A production-grade serverless REST API for managing tasks, built with Terraform, Ansible, and GitHub Actions.
@@ -183,23 +190,5 @@ terraform destroy -var-file=environments/dev.tfvars -auto-approve
 make destroy ENV=dev
 ```
 
----
 
-## Cost Estimate
 
-This serverless architecture is optimized to fit entirely within the **AWS Free Tier** for low volumes, resulting in **$0.00** monthly cost. 
-
-### Monthly Cost Breakdown (Estimated at 100,000 requests/month)
-
-| Service | Metric / Usage | Unit Price | Estimated Monthly Cost |
-|---------|----------------|------------|------------------------|
-| **Amazon API Gateway (HTTP)** | 100,000 Requests | $1.00 / million | $0.10 (Free Tier: 1M requests free) |
-| **AWS Lambda** | 100,000 Runs (128MB, 200ms) | $0.20 / million | $0.02 (Free Tier: 1M runs free) |
-| **Amazon DynamoDB** | 100,000 R/W operations | $1.25 / million (writes) | $0.08 (Free Tier: 25GB & 25 RCU/WCU free) |
-| **Amazon CloudWatch Logs** | ~500 MB Log Ingestion | $0.50 / GB | $0.25 (Free Tier: 5GB ingestion free) |
-| **Amazon S3** | State files storage (<10MB) | $0.023 / GB | $0.00 (Free Tier: 5GB free) |
-| **Total** | | | **<$0.50 (or $0.00 under Free Tier)** |
-
-## License
-
-MIT

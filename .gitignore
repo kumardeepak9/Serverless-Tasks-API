@@ -1,0 +1,20 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfplan
+.terraform.lock.hcl
+
+# Python cache & packages
+__pycache__/
+*.pyc
+
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# Zip packages
+*.zip
+dist/
+build/

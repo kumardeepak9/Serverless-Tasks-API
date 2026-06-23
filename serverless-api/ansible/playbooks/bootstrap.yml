@@ -1,0 +1,56 @@
+---
+- name: Bootstrap remote state backend (S3 bucket + DynamoDB lock table)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - "../vars/{{ env | default('dev') }}.yml"
+    - "../vault/secrets.yml"
+
+  tasks:
+    - name: Initialize Terraform bootstrap
+      command: terraform init -backend=false
+      args:
+        chdir: "{{ terraform_dir }}/bootstrap"
+
+    - name: Apply Terraform bootstrap
+      command: >
+        terraform apply
+        -var="environment={{ env_name }}"
+        -var="project_name={{ project_name }}"
+        -var="aws_region={{ aws_region }}"
+        -auto-approve
+      args:
+        chdir: "{{ terraform_dir }}/bootstrap"
+      environment:
+        AWS_ACCESS_KEY_ID: "{{ aws_access_key_id }}"
+        AWS_SECRET_ACCESS_KEY: "{{ aws_secret_access_key }}"
+        AWS_DEFAULT_REGION: "{{ aws_region }}"
+
+    - name: Retrieve Terraform bootstrap outputs
+      command: terraform output -json
+      args:
+        chdir: "{{ terraform_dir }}/bootstrap"
+      register: tf_output_raw
+
+    - name: Parse Terraform outputs
+      set_fact:
+        tf_outputs: "{{ tf_output_raw.stdout | from_json }}"
+
+    - name: Print the state bucket name and dynamodb table name
+      debug:
+        msg:
+          - "S3 State Bucket Name: {{ tf_outputs.state_bucket_name.value }}"
+          - "DynamoDB Lock Table Name: {{ tf_outputs.lock_table_name.value }}"
+
+    - name: Print instructions for backend configuration
+      debug:
+        msg:
+          - "================================================================================"
+          - "INSTRUCTIONS:"
+          - "Please verify that the bucket name listed above matches the 'bucket' value in:"
+          - "  terraform/environments/{{ env | default('dev') }}.backend.hcl"
+          - "before running the main deployment."
+          - "================================================================================"
+...

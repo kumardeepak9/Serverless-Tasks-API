@@ -1,0 +1,101 @@
+# ==============================================================================
+# Ansible Playbook — Build Lambda Deployment Package
+# Description: Prepares a clean build environment, installs python package 
+#              dependencies, and compiles the lambda source code into tasks.zip.
+# ==============================================================================
+---
+- name: Package Lambda Python dependencies
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - "../vars/{{ env | default('dev') }}.yml"
+
+  tasks:
+    - name: Set up package and source directory paths
+      set_fact:
+        package_dir: "{{ src_dir }}/package"
+        zip_file: "{{ src_dir }}/tasks.zip"
+      tags: [build]
+
+    - name: Delete old package directory if it exists
+      file:
+        path: "{{ package_dir }}"
+        state: absent
+      tags: [build]
+      register: delete_dir_out
+
+    - name: Debug Delete old package directory
+      debug:
+        var: delete_dir_out
+      tags: [build]
+
+    - name: Create fresh package directory
+      file:
+        path: "{{ package_dir }}"
+        state: directory
+        mode: '0755'
+      tags: [build]
+      register: create_dir_out
+
+    - name: Debug Create package directory
+      debug:
+        var: create_dir_out
+      tags: [build]
+
+    - name: Install dependencies from requirements.txt into package directory
+      command: >
+        pip3 install
+        -r {{ src_dir }}/requirements.txt
+        --target {{ package_dir }}
+        --upgrade
+      tags: [build]
+      register: pip_install_out
+      ignore_errors: false
+
+    - name: Debug pip install output
+      debug:
+        var: pip_install_out.stdout_lines
+      tags: [build]
+
+    - name: Copy handler.py into package directory
+      copy:
+        src: "{{ src_dir }}/handler.py"
+        dest: "{{ package_dir }}/handler.py"
+        mode: '0644'
+      tags: [build]
+      register: copy_handler_out
+
+    - name: Debug copy handler output
+      debug:
+        var: copy_handler_out
+      tags: [build]
+
+    - name: Zip the package directory
+      archive:
+        path: "{{ package_dir }}/"
+        dest: "{{ zip_file }}"
+        format: zip
+      tags: [build]
+      register: zip_archive_out
+
+    - name: Debug zip archiving output
+      debug:
+        var: zip_archive_out
+      tags: [build]
+
+    - name: Get stats of the zip file
+      stat:
+        path: "{{ zip_file }}"
+      register: zip_stats
+      tags: [build]
+
+    - name: Print success message and zip file size
+      debug:
+        msg:
+          - "Lambda build successful!"
+          - "Zip File Path: {{ zip_file }}"
+          - "Zip File Size: {{ (zip_stats.stat.size / 1024) | round(2) }} KB ({{ zip_stats.stat.size }} bytes)"
+      tags: [build]
+...

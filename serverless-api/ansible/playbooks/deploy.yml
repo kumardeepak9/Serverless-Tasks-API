@@ -1,0 +1,128 @@
+# ==============================================================================
+# Ansible Playbook — Deploy Infrastructure and Lambda Code
+# Description: Orchestrates building the Lambda zip and applying the Terraform
+#              plan, with safety validation and recovery prompts.
+# ==============================================================================
+---
+- name: Import Lambda build playbook
+  import_playbook: build.yml
+  tags: [build]
+
+- name: Deploy infrastructure with Terraform
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - "../vars/{{ env | default('dev') }}.yml"
+    - "../vault/secrets.yml"
+
+  environment:
+    AWS_ACCESS_KEY_ID: "{{ aws_access_key_id }}"
+    AWS_SECRET_ACCESS_KEY: "{{ aws_secret_access_key }}"
+    AWS_DEFAULT_REGION: "{{ aws_region }}"
+
+  tasks:
+    - name: Execute deployment block
+      block:
+        - name: Initialize Terraform
+          command: terraform init -backend-config=environments/{{ env_name }}.backend.hcl -reconfigure
+          args:
+            chdir: "{{ terraform_dir }}"
+          tags: [init]
+          ignore_errors: false
+          register: tf_init_output
+
+        - name: Debug Terraform Init Output
+          debug:
+            var: tf_init_output.stdout_lines
+          tags: [init]
+
+        - name: Check Terraform formatting
+          command: terraform fmt -check -recursive
+          args:
+            chdir: "{{ terraform_dir }}"
+          tags: [plan]
+          ignore_errors: false
+          register: tf_fmt_output
+
+        - name: Debug Terraform fmt Output
+          debug:
+            var: tf_fmt_output.stdout_lines
+          tags: [plan]
+
+        - name: Validate Terraform configurations
+          command: terraform validate
+          args:
+            chdir: "{{ terraform_dir }}"
+          tags: [plan]
+          ignore_errors: false
+          register: tf_validate_output
+
+        - name: Debug Terraform Validate Output
+          debug:
+            var: tf_validate_output.stdout_lines
+          tags: [plan]
+
+        - name: Generate Terraform plan
+          command: terraform plan -var-file=environments/{{ env_name }}.tfvars -out=tfplan
+          args:
+            chdir: "{{ terraform_dir }}"
+          tags: [plan]
+          ignore_errors: false
+          register: tf_plan_output
+
+        - name: Display Terraform plan output
+          debug:
+            var: tf_plan_output.stdout_lines
+          tags: [plan]
+
+        - name: Pause for user confirmation
+          pause:
+            prompt: "Terraform plan complete. Review above. Press ENTER to apply or Ctrl+C to abort."
+          tags: [plan, apply]
+
+        - name: Apply Terraform plan
+          command: terraform apply tfplan
+          args:
+            chdir: "{{ terraform_dir }}"
+          tags: [apply]
+          ignore_errors: false
+          register: tf_apply_output
+
+        - name: Debug Terraform Apply Output
+          debug:
+            var: tf_apply_output.stdout_lines
+          tags: [apply]
+
+        - name: Retrieve API Gateway URL output
+          command: terraform output -raw api_url
+          args:
+            chdir: "{{ terraform_dir }}"
+          tags: [apply]
+          register: api_url_output
+
+        - name: Set api_url fact
+          set_fact:
+            api_url: "{{ api_url_output.stdout }}"
+          tags: [apply]
+
+        - name: Print deployment summary
+          debug:
+            msg:
+              - "Deployment complete."
+              - "API URL: {{ api_url }}"
+          tags: [apply]
+
+      rescue:
+        - name: Debug and Report failure
+          debug:
+            msg:
+              - "================================================================================"
+              - "CRITICAL ERROR: Terraform action failed!"
+              - "Ensure you have valid AWS credentials."
+              - "Please run 'terraform destroy -var-file=environments/{{ env_name }}.tfvars' or"
+              - "the 'make destroy' command to clean up any partially deployed resources."
+              - "================================================================================"
+          tags: [init, plan, apply]
+...

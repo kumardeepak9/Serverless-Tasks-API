@@ -1,0 +1,7 @@
+project_name: serverless-tasks
+env_name: dev
+aws_region: us-east-1
+terraform_dir: "{{ playbook_dir }}/../../terraform"
+src_dir: "{{ playbook_dir }}/../../src/tasks"
+log_retention_days: 7
+lambda_concurrent_executions: 10
