@@ -126,15 +126,6 @@ To authorize the GitHub Actions workflow, add the following secrets to your GitH
 * `AWS_SECRET_ACCESS_KEY`: Your AWS Secret Access Key.
 * `AWS_REGION`: Your deployment region (e.g. `us-east-1`).
 
-### 4. Push to Trigger Pipeline
-Commit and push your changes to the repository:
-```bash
-git add .
-git commit -m "feat: configure CI/CD pipeline"
-git push origin main
-```
-This triggers the CI/CD pipeline. Pull Requests will trigger validation and plans, while merges/pushes to `main` will trigger deployment (subject to manual approval for production).
-
 ---
 
 ## Testing the API
