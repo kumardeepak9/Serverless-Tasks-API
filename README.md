@@ -1,4 +1,4 @@
-# Serverless Tasks API Project Workspace
+# Serverless Tasks API Project 
 
 This workspace contains the source code, Terraform configurations, Ansible playbooks, and CI/CD pipelines for the Serverless Tasks API.
 
